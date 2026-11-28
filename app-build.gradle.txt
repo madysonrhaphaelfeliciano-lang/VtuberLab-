@@ -16,7 +16,7 @@ android {
         minSdk 26
         targetSdk 34
         versionCode appVersionCode
-        versionName '1.13.24'
+        versionName '1.13.25'
     }
 
     // Chave fixa vinda do ambiente (Secrets do GitHub). Sem ela, o build de release não é assinado.

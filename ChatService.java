@@ -95,6 +95,7 @@ public class ChatService extends Service {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT);
+        lp.alpha = OverlayService.GHOST_ALPHA;
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = p.getInt("x", dp(16)); lp.y = p.getInt("y", dp(80));
 
@@ -168,6 +169,7 @@ public class ChatService extends Service {
         if (root == null) return;
         if (on) lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.alpha = on ? 1f : OverlayService.GHOST_ALPHA;
         handle.setVisibility(on ? View.VISIBLE : View.GONE);
         resizer.setVisibility(on ? View.VISIBLE : View.GONE);
         root.setBackgroundColor(on ? 0x66000000 : Color.TRANSPARENT);

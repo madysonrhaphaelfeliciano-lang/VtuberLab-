@@ -253,3 +253,8 @@ ATENÇÃO (não mudei): o rastreamento do rosto da Verônica baixa o MediaPipe d
 
 === 1.13.24 ===
 - Fantasma: ao ligar/desligar, recria as janelas do Vtuber e dos objetos (so trocar a flag nao bastava em alguns celulares).
+
+=== 1.13.25 ===
+- Fantasma (causa real): no Android 12+ o sistema bloqueia o toque que atravessa uma janela flutuante com opacidade acima de 0.8, mesmo com a flag de nao-tocavel. Agora, fora do app, o Vtuber, os objetos, o modelo do amigo, o chat da live e a contagem da gravacao ficam com 79% de opacidade (um pouco transparentes) e o toque passa para o jogo/app de tras. Dentro do app volta a 100%.
+- Fantasma: os objetos agora trocam a flag ANTES de recriar as janelas (antes voltavam com a flag antiga). Mudaram: OverlayService.java, CollabService.java, ChatService.java, RecordService.java, app-build.gradle.txt.
+- Numero da versao: 1.13.25.

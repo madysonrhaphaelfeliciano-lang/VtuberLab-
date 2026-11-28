@@ -50,6 +50,8 @@ public class OverlayService extends Service {
     private static final int[][] SIZES = {{190, 260}, {260, 360}, {340, 470}};
 
     static volatile boolean appVisible = false;
+    /** Android 12+ bloqueia o toque que atravessa janela com opacidade acima de 0.8. No fantasma usamos um pouco menos que isso. */
+    static final float GHOST_ALPHA = 0.79f;
     private static OverlayService instance;
     static boolean isRunning() { return instance != null; }
 
@@ -367,6 +369,7 @@ public class OverlayService extends Service {
         lastH = cdm.heightPixels;
         orientTick(this);
         if (!appVisible) lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        lp.alpha = appVisible ? 1f : GHOST_ALPHA;
 
         root = new DragLayout(this);
 
@@ -605,11 +608,21 @@ public class OverlayService extends Service {
                 } else {
                     lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
                 }
+                lp.alpha = ghost ? GHOST_ALPHA : 1f;
+                // Objetos: troca flag e transparência ANTES de recriar as janelas (antes voltavam com a flag antiga).
+                for (Accessory a : accessories) {
+                    if (ghost) a.p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                    else a.p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+                    a.p.alpha = ghost ? GHOST_ALPHA : 1f;
+                }
                 String err = null;
                 try {
                     wm.updateViewLayout(root, lp);
                 } catch (Exception ex) {
                     err = String.valueOf(ex.getMessage());
+                }
+                for (Accessory a : accessories) {
+                    try { wm.updateViewLayout(a, a.p); } catch (Exception ignored) { }
                 }
                 // Recria as janelas: em alguns Androids (Xiaomi/MIUI) só mudar a flag não faz o sistema soltar o toque.
                 if (err == null) {
@@ -617,11 +630,6 @@ public class OverlayService extends Service {
                 }
                 ghostNote(err != null ? "Fantasma com erro: " + err
                         : ghost ? "Fantasma LIGADO: o toque passa pelo Vtuber" : "App aberto: Vtuber tocável");
-                for (Accessory a : accessories) {
-                    if (ghost) a.p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-                    else a.p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-                    try { wm.updateViewLayout(a, a.p); } catch (Exception ignored) { }
-                }
             }
         });
     }
@@ -920,6 +928,7 @@ public class OverlayService extends Service {
                     PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.START;
             if (!appVisible) p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+            p.alpha = appVisible ? 1f : GHOST_ALPHA;
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             p.x = Math.max(0, (dm.widthPixels - w) / 2);
             p.y = Math.max(0, (dm.heightPixels - h) / 2);

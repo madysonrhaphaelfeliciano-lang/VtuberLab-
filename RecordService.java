@@ -249,6 +249,7 @@ public class RecordService extends Service {
                                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                         PixelFormat.TRANSLUCENT);
                 lp.gravity = Gravity.CENTER;
+                lp.alpha = OverlayService.GHOST_ALPHA;
                 wm.addView(t, lp);
                 cdView = t;
             }
