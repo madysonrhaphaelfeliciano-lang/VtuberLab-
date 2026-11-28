@@ -12,6 +12,7 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
+import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -197,6 +198,7 @@ public class OverlayService extends Service {
             return START_NOT_STICKY;
         }
         instance = this;
+        registerLifecycle();
         startAsForeground();
         if (root == null) {
             createOverlay();
@@ -473,6 +475,31 @@ public class OverlayService extends Service {
         return base;
     }
 
+    // Modo fantasma garantido: conta quantas telas do VTuber Lab estão na frente. Zero = jogando/outro app = toque passa direto.
+    private int resumedCount = 0;
+    private android.app.Application.ActivityLifecycleCallbacks lifecycle;
+    private final Runnable applyVis = new Runnable() { public void run() { setAppVisible(resumedCount > 0); } };
+
+    private void registerLifecycle() {
+        if (lifecycle != null) return;
+        resumedCount = appVisible ? 1 : 0;
+        lifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityResumed(android.app.Activity a) { resumedCount++; handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 150); }
+            public void onActivityPaused(android.app.Activity a) { resumedCount = Math.max(0, resumedCount - 1); handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 250); }
+            public void onActivityCreated(android.app.Activity a, Bundle b) { }
+            public void onActivityStarted(android.app.Activity a) { }
+            public void onActivityStopped(android.app.Activity a) { }
+            public void onActivitySaveInstanceState(android.app.Activity a, Bundle b) { }
+            public void onActivityDestroyed(android.app.Activity a) { }
+        };
+        getApplication().registerActivityLifecycleCallbacks(lifecycle);
+    }
+
+    private void unregisterLifecycle() {
+        if (lifecycle != null) { try { getApplication().unregisterActivityLifecycleCallbacks(lifecycle); } catch (Exception ignored) { } lifecycle = null; }
+        handler.removeCallbacks(applyVis);
+    }
+
     /** Fora do app o Vtuber vira fantasma: sem toque, sem botões. Dentro do app volta a ter toque. */
     static void setAppVisible(boolean v) {
         appVisible = v;
@@ -594,7 +621,7 @@ public class OverlayService extends Service {
     }
 
     private void toggleControls() {
-        if (!hasShortcuts) return;
+        if (!hasShortcuts || !appVisible) return;
         if (controls.getVisibility() == View.VISIBLE) {
             controls.setVisibility(View.GONE);
             handler.removeCallbacks(hideControls);
@@ -612,6 +639,7 @@ public class OverlayService extends Service {
             try { AppSettings.main(this).unregisterOnSharedPreferenceChangeListener(roomListener); AppSettings.p(this).unregisterOnSharedPreferenceChangeListener(roomListener); } catch (Exception ignored) { }
             roomListener = null;
         }
+        unregisterLifecycle();
         if (instance == this) instance = null;
         handler.removeCallbacks(hideControls);
         clearAccessoriesInternal();
