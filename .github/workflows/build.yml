@@ -14,14 +14,16 @@ jobs:
           gradle-version: 8.7
       - name: Montar pastas
         run: |
-          mkdir -p app/src/main/java/com/vtuber/overlay app/src/main/assets app/src/main/res/drawable
+          mkdir -p app/src/main/java/com/vtuber/overlay app/src/main/assets app/src/main/res/drawable app/src/main/res/xml app/src/main/res/values
           mv build.gradle.txt build.gradle
           mv settings.gradle.txt settings.gradle
           mv gradle.properties.txt gradle.properties
           mv app-build.gradle.txt app/build.gradle
-          mv MainActivity.java OverlayService.java RecordService.java LiveService.java SecureStore.java WaitingSource.java CollabActivity.java ChatActivity.java ChatService.java AppSettings.java CollabService.java OnboardingActivity.java SettingsActivity.java Friendly.java ConfirmStopActivity.java RecPrefs.java Ui.java AudioCapture.java app/src/main/java/com/vtuber/overlay/
+          mv MainActivity.java OverlayService.java RecordService.java LiveService.java SecureStore.java WaitingSource.java CollabActivity.java ChatActivity.java ChatService.java AppSettings.java CollabService.java OnboardingActivity.java SettingsActivity.java Friendly.java ConfirmStopActivity.java RecPrefs.java Ui.java AudioCapture.java GhostAccessibilityService.java app/src/main/java/com/vtuber/overlay/
           mv vtuber.html pngtuber.html collab.html png_idle.png png_talk.png default_atalhos.json default_careca.png default_energetico.png app/src/main/assets/
           mv ic_launcher.png ui_*.png ui_*.jpg app/src/main/res/drawable/
+          mv acc_config.xml app/src/main/res/xml/accessibility_service_config.xml
+          mv acc_strings.xml app/src/main/res/values/acc_strings.xml
           mv AndroidManifest.xml app/src/main/
       - name: Chave de assinatura
         id: sign
@@ -54,4 +56,3 @@ jobs:
             app/build/outputs/apk/release/app-release.apk
             app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          
