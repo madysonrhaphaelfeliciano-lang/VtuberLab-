@@ -52,6 +52,13 @@ public class OverlayService extends Service {
     static volatile boolean appVisible = false;
     /** Android 12+ bloqueia o toque que atravessa janela com opacidade acima de 0.8. No fantasma usamos um pouco menos que isso. */
     static final float GHOST_ALPHA = 0.79f;
+    /** true = janelas criadas pelo serviço de Acessibilidade (toque passa e o Vtuber fica 100% opaco). */
+    private boolean a11yHosted = false;
+    private int overlayType() {
+        return a11yHosted ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+    }
+    private float ghostAlpha() { return a11yHosted ? 1f : GHOST_ALPHA; }
     private static OverlayService instance;
     static boolean isRunning() { return instance != null; }
 
@@ -351,11 +358,13 @@ public class OverlayService extends Service {
     }
 
     private void createOverlay() {
-        wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+        WindowManager a11yWm = GhostAccessibilityService.windowManager();
+        a11yHosted = a11yWm != null;
+        wm = a11yHosted ? a11yWm : (WindowManager) getSystemService(Context.WINDOW_SERVICE);
 
         lp = new WindowManager.LayoutParams(
                 dp(SIZES[sizeIdx][0]), dp(SIZES[sizeIdx][1]),
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                overlayType(),
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
@@ -369,7 +378,7 @@ public class OverlayService extends Service {
         lastH = cdm.heightPixels;
         orientTick(this);
         if (!appVisible) lp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-        lp.alpha = appVisible ? 1f : GHOST_ALPHA;
+        lp.alpha = appVisible ? 1f : ghostAlpha();
 
         root = new DragLayout(this);
 
@@ -422,7 +431,17 @@ public class OverlayService extends Service {
         cp.bottomMargin = dp(6);
         root.addView(controls, cp);
 
-        wm.addView(root, lp);
+        try {
+            wm.addView(root, lp);
+        } catch (RuntimeException e) {
+            if (!a11yHosted) throw e;
+            // Acessibilidade falhou: volta para o jeito normal (com 79% de opacidade).
+            a11yHosted = false;
+            wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+            lp.type = overlayType();
+            lp.alpha = appVisible ? 1f : ghostAlpha();
+            wm.addView(root, lp);
+        }
         rootAttached = true;
         loadCharacter();
         startExtras();
@@ -524,6 +543,27 @@ public class OverlayService extends Service {
         } catch (Exception ignored) { }
     }
 
+    /** O serviço de Acessibilidade ligou ou desligou: recria o Vtuber no lugar certo. (Os objetos são removidos.) */
+    static void hostChanged() {
+        final OverlayService s = instance;
+        if (s == null) return;
+        s.handler.post(new Runnable() { @Override public void run() { s.rebuildForHost(); } });
+    }
+
+    private void rebuildForHost() {
+        if (root == null) return;
+        boolean want = GhostAccessibilityService.windowManager() != null;
+        if (want == a11yHosted) return;
+        handler.removeCallbacks(hideControls);
+        clearAccessoriesInternal();
+        try { wm.removeView(root); } catch (Exception ignored) { }
+        root = null;
+        rootAttached = false;
+        if (web != null) { web.destroy(); web = null; }
+        createOverlay();
+        applyGhost(!appVisible);
+    }
+
     /** Fora do app o Vtuber vira fantasma: sem toque, sem botões. Dentro do app volta a ter toque. */
     static void setAppVisible(boolean v) {
         appVisible = v;
@@ -608,12 +648,12 @@ public class OverlayService extends Service {
                 } else {
                     lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
                 }
-                lp.alpha = ghost ? GHOST_ALPHA : 1f;
+                lp.alpha = ghost ? ghostAlpha() : 1f;
                 // Objetos: troca flag e transparência ANTES de recriar as janelas (antes voltavam com a flag antiga).
                 for (Accessory a : accessories) {
                     if (ghost) a.p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
                     else a.p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-                    a.p.alpha = ghost ? GHOST_ALPHA : 1f;
+                    a.p.alpha = ghost ? ghostAlpha() : 1f;
                 }
                 String err = null;
                 try {
@@ -628,8 +668,9 @@ public class OverlayService extends Service {
                 if (err == null) {
                     try { reorderWindows(true); } catch (Exception ex2) { err = "recriar: " + ex2.getMessage(); }
                 }
-                ghostNote(err != null ? "Fantasma com erro: " + err
-                        : ghost ? "Fantasma LIGADO: o toque passa pelo Vtuber" : "App aberto: Vtuber tocável");
+                String tag = a11yHosted ? " [Acessibilidade]" : " [sem Acessibilidade]";
+                ghostNote(err != null ? "Fantasma com erro: " + err + tag
+                        : ghost ? "Fantasma LIGADO: o toque passa pelo Vtuber" + tag : "App aberto: Vtuber tocável" + tag);
             }
         });
     }
@@ -921,14 +962,14 @@ public class OverlayService extends Service {
             int w = dp(130);
             int h = Math.max(dp(30), Math.round(w * aspect));
             p = new WindowManager.LayoutParams(w, h,
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    overlayType(),
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                             | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                             | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                     PixelFormat.TRANSLUCENT);
             p.gravity = Gravity.TOP | Gravity.START;
             if (!appVisible) p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
-            p.alpha = appVisible ? 1f : GHOST_ALPHA;
+            p.alpha = appVisible ? 1f : ghostAlpha();
             android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
             p.x = Math.max(0, (dm.widthPixels - w) / 2);
             p.y = Math.max(0, (dm.heightPixels - h) / 2);

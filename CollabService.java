@@ -434,6 +434,7 @@ public class CollabService extends Service {
         if (guestRoot == null || guestLp == null) return;
         if (OverlayService.appVisible) guestLp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
         else guestLp.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
+        guestLp.alpha = OverlayService.appVisible ? 1f : OverlayService.GHOST_ALPHA;
         if (resizer != null) resizer.setVisibility(OverlayService.appVisible ? View.VISIBLE : View.GONE);
         try { wm.updateViewLayout(guestRoot, guestLp); } catch (Exception ignored) { }
     }

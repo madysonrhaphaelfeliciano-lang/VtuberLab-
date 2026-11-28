@@ -258,3 +258,13 @@ ATENÇÃO (não mudei): o rastreamento do rosto da Verônica baixa o MediaPipe d
 - Fantasma (causa real): no Android 12+ o sistema bloqueia o toque que atravessa uma janela flutuante com opacidade acima de 0.8, mesmo com a flag de nao-tocavel. Agora, fora do app, o Vtuber, os objetos, o modelo do amigo, o chat da live e a contagem da gravacao ficam com 79% de opacidade (um pouco transparentes) e o toque passa para o jogo/app de tras. Dentro do app volta a 100%.
 - Fantasma: os objetos agora trocam a flag ANTES de recriar as janelas (antes voltavam com a flag antiga). Mudaram: OverlayService.java, CollabService.java, ChatService.java, RecordService.java, app-build.gradle.txt.
 - Numero da versao: 1.13.25.
+
+=== 1.13.26 ===
+- Acessibilidade para o modo fantasma: novo servico GhostAccessibilityService. Ligado, o Vtuber e os objetos sao criados como janelas de acessibilidade (confiaveis para o Android): o toque passa para o jogo/app de tras e o Vtuber fica 100% opaco.
+- Tutorial, passo 1: nova linha "Acessibilidade (toque pelo Vtuber)" com botao Permitir (abre os Ajustes de Acessibilidade; "✓" quando ligado). Se a opcao estiver cinza: Info do app > menu de 3 pontos > Permitir configuracoes restritas.
+- Sem a Acessibilidade ligada, tudo continua como na 1.13.25 (Vtuber com 79% de opacidade fora do app). O servico nao le nem grava nada da tela.
+- Ligar ou desligar a Acessibilidade com o Vtuber na tela recria o Vtuber (os objetos sao removidos).
+- A notificacao "Vtuber ativo" agora termina com [Acessibilidade] ou [sem Acessibilidade], para voce conferir qual esta valendo.
+- Chat da live, modelo do amigo (Collab) e contagem da gravacao continuam como janelas normais (79%).
+- Arquivos novos: GhostAccessibilityService.java, acc_config.xml, acc_strings.xml (ja no build.yml). Mudaram: OverlayService.java, OnboardingActivity.java, AndroidManifest.xml, build.yml, app-build.gradle.txt.
+- Numero da versao: 1.13.26.

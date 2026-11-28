@@ -23,7 +23,7 @@ import android.widget.TextView;
 public class OnboardingActivity extends Activity {
     private static final int STEPS = 7;
     private int step = 0;
-    private TextView sOverlay, sCamera, sMic, sNotif;
+    private TextView sOverlay, sCamera, sMic, sNotif, sA11y;
     private LinearLayout body, dots;
     private TextView back, next;
     private ScrollView sv;
@@ -111,11 +111,11 @@ public class OnboardingActivity extends Activity {
 
     private void render() {
         body.removeAllViews();
-        sOverlay = sCamera = sMic = sNotif = null;
+        sOverlay = sCamera = sMic = sNotif = sA11y = null;
         switch (step) {
             case 0: {
-                header(0, "Bem-vindo ao VTuber Lab", "Antes de tudo, permita as quatro coisas abaixo. Toque em Permitir em cada uma; o ✓ mostra o que já está liberado.");
-                sOverlay = new TextView(this); sCamera = new TextView(this); sMic = new TextView(this); sNotif = new TextView(this);
+                header(0, "Bem-vindo ao VTuber Lab", "Antes de tudo, permita as coisas abaixo. Toque em Permitir em cada uma; o ✓ mostra o que já está liberado.");
+                sOverlay = new TextView(this); sCamera = new TextView(this); sMic = new TextView(this); sNotif = new TextView(this); sA11y = new TextView(this);
                 LinearLayout k = Ui.card(this);
                 k.addView(perm("Exibir sobre outros apps", "Para o Vtuber, o chat e os atalhos aparecerem por cima de qualquer app.", sOverlay, v ->
                     startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())))));
@@ -127,6 +127,9 @@ public class OnboardingActivity extends Activity {
                 k.addView(perm("Notificações", "Para os botões Pausar e Parar da gravação e da live.", sNotif, v -> {
                     if (Build.VERSION.SDK_INT >= 33) ask(Manifest.permission.POST_NOTIFICATIONS);
                 }));
+                k.addView(divider());
+                k.addView(perm("Acessibilidade (toque pelo Vtuber)", "Deixa o toque passar pelo Vtuber para o jogo atrás, sem ele ficar transparente. Não lê sua tela. Ative VTuber Lab na lista. Se estiver cinza: Info do app > ⋮ > Permitir configurações restritas.", sA11y, v ->
+                    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))));
                 k.setLayoutParams(Ui.lpm(this, -1, -2, 0, 8, 0, 0));
                 body.addView(k);
                 break;
@@ -207,5 +210,6 @@ public class OnboardingActivity extends Activity {
         sCamera.setText(has(Manifest.permission.CAMERA) ? "✓" : "•");
         sMic.setText(has(Manifest.permission.RECORD_AUDIO) ? "✓" : "•");
         sNotif.setText(Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS) ? "✓" : "•");
+        sA11y.setText(GhostAccessibilityService.isEnabled(this) ? "✓" : "•");
     }
 }
