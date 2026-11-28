@@ -1714,7 +1714,7 @@ public class MainActivity extends Activity {
         if(pageRoot!=null&&pageRoot.isAttachedToWindow())showDashboard();
     }
     @Override protected void onResume(){super.onResume();OverlayService.setAppVisible(true);if(status!=null)updateRecState();applyDashboardBg();if(sideCol!=null)sideCol.setVisibility(AppSettings.sideButtons(this)?View.VISIBLE:View.GONE);}
-    @Override protected void onPause(){super.onPause();for(AlertDialog d:new ArrayList<AlertDialog>(layered))d.dismiss();removeScrim();OverlayService.setAppVisible(false);}
+    @Override protected void onPause(){super.onPause();OverlayService.setAppVisible(false);try{for(AlertDialog d:new ArrayList<AlertDialog>(layered))d.dismiss();removeScrim();}catch(Exception ignored){}}
     @Override protected void onDestroy(){super.onDestroy();destroyPreviews();try{AppSettings.main(this).unregisterOnSharedPreferenceChangeListener(roomListener);}catch(Exception ignored){}stopBgVideo();endVideoTransition();}
     private boolean hasCamera(){return checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED;}
     private void refreshStatus(){if(status==null)return;if(isPng()&&!hasMic())status.setText("Permita o microfone (Camadas > Ligar) para o Pngtuber falar.");else if(!isPng()&&!hasCamera())status.setText("Permita a câmera (Camadas > Ligar) para o Vtuber seguir seu rosto.");else if(!Settings.canDrawOverlays(this))status.setText("Permita \"aparecer sobre outros apps\" (Camadas > Ligar).");else status.setText(new File(getFilesDir(),"characters/current").exists()?"Tudo pronto. Personagem importada.":"Tudo pronto. Verônica selecionada.");}

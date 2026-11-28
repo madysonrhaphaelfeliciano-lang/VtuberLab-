@@ -241,3 +241,12 @@ ATENÇÃO (não mudei): o rastreamento do rosto da Verônica baixa o MediaPipe d
 
 === 1.13.20 ===
 - Barra de atalhos: se o Vtuber esta grande/perto da borda e a barra ficaria fora da tela, ela sobe/desvia sozinha para aparecer inteira. (A alca de arrastar da 1.13.19 foi removida.)
+
+=== 1.13.21 ===
+- Modo fantasma reforcado: o Vtuber e os objetos so recebem toque enquanto uma tela do VTuber Lab esta na frente; em jogo/outros apps o toque passa direto. A barra de atalhos so abre dentro do app.
+
+=== 1.13.22 ===
+- Fantasma: vigia a cada 0,3 s se o app esta de fato na tela (importancia do processo). Fora dele o Vtuber/objetos nao recebem toque nenhum.
+
+=== 1.13.23 ===
+- Fantasma: volta a usar as telas do app; ao sair do app liga ANTES de fechar janelas (evita falha). A notificacao "Vtuber ativo" agora mostra o estado: "Fantasma LIGADO" ou "App aberto: Vtuber tocavel" (ou o erro).

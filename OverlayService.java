@@ -475,35 +475,50 @@ public class OverlayService extends Service {
         return base;
     }
 
-    // Modo fantasma garantido: a cada 300 ms pergunta ao Android se o VTuber Lab está realmente na tela.
-    // Se não estiver (jogo/outro app), o Vtuber e os objetos viram fantasma: visíveis, mas o toque passa direto.
-    private int ghostVotes = 0;
-    private boolean watching = false;
-    private final Runnable watchdog = new Runnable() {
-        public void run() {
-            if (!watching) return;
-            try {
-                android.app.ActivityManager.RunningAppProcessInfo st = new android.app.ActivityManager.RunningAppProcessInfo();
-                android.app.ActivityManager.getMyMemoryState(st);
-                boolean visible = st.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
-                if (visible != appVisible) {
-                    ghostVotes++;
-                    if (ghostVotes >= (visible ? 1 : 2)) { ghostVotes = 0; setAppVisible(visible); }
-                } else ghostVotes = 0;
-            } catch (Exception ignored) { }
-            handler.postDelayed(this, 300);
-        }
-    };
+    // Modo fantasma: conta quantas telas do VTuber Lab estão na frente. Zero = jogo/outro app = toque passa direto.
+    private int resumedCount = 0;
+    private android.app.Application.ActivityLifecycleCallbacks lifecycle;
+    private final Runnable applyVis = new Runnable() { public void run() { setAppVisible(resumedCount > 0); } };
 
     private void registerLifecycle() {
-        if (watching) return;
-        watching = true;
-        handler.postDelayed(watchdog, 300);
+        if (lifecycle != null) return;
+        resumedCount = appVisible ? 1 : 0;
+        lifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityResumed(android.app.Activity a) { resumedCount++; handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 100); }
+            public void onActivityPaused(android.app.Activity a) { resumedCount = Math.max(0, resumedCount - 1); handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 200); }
+            public void onActivityCreated(android.app.Activity a, Bundle b) { }
+            public void onActivityStarted(android.app.Activity a) { }
+            public void onActivityStopped(android.app.Activity a) { }
+            public void onActivitySaveInstanceState(android.app.Activity a, Bundle b) { }
+            public void onActivityDestroyed(android.app.Activity a) { }
+        };
+        getApplication().registerActivityLifecycleCallbacks(lifecycle);
+        handler.post(new Runnable() { public void run() { applyGhost(!appVisible); } });
     }
 
     private void unregisterLifecycle() {
-        watching = false;
-        handler.removeCallbacks(watchdog);
+        if (lifecycle != null) { try { getApplication().unregisterActivityLifecycleCallbacks(lifecycle); } catch (Exception ignored) { } lifecycle = null; }
+        handler.removeCallbacks(applyVis);
+    }
+
+    /** Mostra na notificação o estado real do fantasma (para conferir sem adivinhar). */
+    private void ghostNote(String t) {
+        try {
+            Intent stopIntent = new Intent(this, OverlayService.class).setAction(ACTION_STOP);
+            PendingIntent stopPi = PendingIntent.getService(this, 1, stopIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            PendingIntent openPi = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            Notification.Action stopAction = new Notification.Action.Builder(
+                    Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel), "Parar", stopPi).build();
+            Notification n = new Notification.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_menu_camera)
+                    .setContentTitle("Vtuber ativo")
+                    .setContentText(t)
+                    .setContentIntent(openPi)
+                    .addAction(stopAction)
+                    .setOngoing(true)
+                    .build();
+            getSystemService(NotificationManager.class).notify(NOTIF_ID, n);
+        } catch (Exception ignored) { }
     }
 
     /** Fora do app o Vtuber vira fantasma: sem toque, sem botões. Dentro do app volta a ter toque. */
@@ -587,10 +602,14 @@ public class OverlayService extends Service {
                 } else {
                     lp.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
                 }
+                String err = null;
                 try {
                     wm.updateViewLayout(root, lp);
-                } catch (Exception ignored) {
+                } catch (Exception ex) {
+                    err = String.valueOf(ex.getMessage());
                 }
+                ghostNote(err != null ? "Fantasma com erro: " + err
+                        : ghost ? "Fantasma LIGADO: o toque passa pelo Vtuber" : "App aberto: Vtuber tocável");
                 for (Accessory a : accessories) {
                     if (ghost) a.p.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
                     else a.p.flags &= ~WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE;
