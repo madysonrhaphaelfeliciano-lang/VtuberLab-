@@ -250,3 +250,6 @@ ATENÇÃO (não mudei): o rastreamento do rosto da Verônica baixa o MediaPipe d
 
 === 1.13.23 ===
 - Fantasma: volta a usar as telas do app; ao sair do app liga ANTES de fechar janelas (evita falha). A notificacao "Vtuber ativo" agora mostra o estado: "Fantasma LIGADO" ou "App aberto: Vtuber tocavel" (ou o erro).
+
+=== 1.13.24 ===
+- Fantasma: ao ligar/desligar, recria as janelas do Vtuber e dos objetos (so trocar a flag nao bastava em alguns celulares).

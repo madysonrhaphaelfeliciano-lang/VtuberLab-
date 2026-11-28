@@ -566,9 +566,12 @@ public class OverlayService extends Service {
     }
 
     /** Camadas: acessórios "atrás" ficam abaixo do modelo; os "na frente" ficam acima (a ordem das janelas é a ordem em que foram adicionadas). */
-    private void reorderWindows() {
+    private void reorderWindows() { reorderWindows(false); }
+
+    /** force = recria TODAS as janelas (necessário para o Android reler a trava de toque em alguns celulares). */
+    private void reorderWindows(boolean force) {
         if (wm == null) return;
-        boolean anyBack = false;
+        boolean anyBack = force;
         for (Accessory x : accessories) if (x.back) { anyBack = true; break; }
         try {
             for (Accessory x : accessories) if (x.back) { wm.removeViewImmediate(x); wm.addView(x, x.p); }
@@ -607,6 +610,10 @@ public class OverlayService extends Service {
                     wm.updateViewLayout(root, lp);
                 } catch (Exception ex) {
                     err = String.valueOf(ex.getMessage());
+                }
+                // Recria as janelas: em alguns Androids (Xiaomi/MIUI) só mudar a flag não faz o sistema soltar o toque.
+                if (err == null) {
+                    try { reorderWindows(true); } catch (Exception ex2) { err = "recriar: " + ex2.getMessage(); }
                 }
                 ghostNote(err != null ? "Fantasma com erro: " + err
                         : ghost ? "Fantasma LIGADO: o toque passa pelo Vtuber" : "App aberto: Vtuber tocável");
