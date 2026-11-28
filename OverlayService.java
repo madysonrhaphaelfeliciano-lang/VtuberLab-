@@ -475,29 +475,35 @@ public class OverlayService extends Service {
         return base;
     }
 
-    // Modo fantasma garantido: conta quantas telas do VTuber Lab estão na frente. Zero = jogando/outro app = toque passa direto.
-    private int resumedCount = 0;
-    private android.app.Application.ActivityLifecycleCallbacks lifecycle;
-    private final Runnable applyVis = new Runnable() { public void run() { setAppVisible(resumedCount > 0); } };
+    // Modo fantasma garantido: a cada 300 ms pergunta ao Android se o VTuber Lab está realmente na tela.
+    // Se não estiver (jogo/outro app), o Vtuber e os objetos viram fantasma: visíveis, mas o toque passa direto.
+    private int ghostVotes = 0;
+    private boolean watching = false;
+    private final Runnable watchdog = new Runnable() {
+        public void run() {
+            if (!watching) return;
+            try {
+                android.app.ActivityManager.RunningAppProcessInfo st = new android.app.ActivityManager.RunningAppProcessInfo();
+                android.app.ActivityManager.getMyMemoryState(st);
+                boolean visible = st.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+                if (visible != appVisible) {
+                    ghostVotes++;
+                    if (ghostVotes >= (visible ? 1 : 2)) { ghostVotes = 0; setAppVisible(visible); }
+                } else ghostVotes = 0;
+            } catch (Exception ignored) { }
+            handler.postDelayed(this, 300);
+        }
+    };
 
     private void registerLifecycle() {
-        if (lifecycle != null) return;
-        resumedCount = appVisible ? 1 : 0;
-        lifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
-            public void onActivityResumed(android.app.Activity a) { resumedCount++; handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 150); }
-            public void onActivityPaused(android.app.Activity a) { resumedCount = Math.max(0, resumedCount - 1); handler.removeCallbacks(applyVis); handler.postDelayed(applyVis, 250); }
-            public void onActivityCreated(android.app.Activity a, Bundle b) { }
-            public void onActivityStarted(android.app.Activity a) { }
-            public void onActivityStopped(android.app.Activity a) { }
-            public void onActivitySaveInstanceState(android.app.Activity a, Bundle b) { }
-            public void onActivityDestroyed(android.app.Activity a) { }
-        };
-        getApplication().registerActivityLifecycleCallbacks(lifecycle);
+        if (watching) return;
+        watching = true;
+        handler.postDelayed(watchdog, 300);
     }
 
     private void unregisterLifecycle() {
-        if (lifecycle != null) { try { getApplication().unregisterActivityLifecycleCallbacks(lifecycle); } catch (Exception ignored) { } lifecycle = null; }
-        handler.removeCallbacks(applyVis);
+        watching = false;
+        handler.removeCallbacks(watchdog);
     }
 
     /** Fora do app o Vtuber vira fantasma: sem toque, sem botões. Dentro do app volta a ter toque. */
